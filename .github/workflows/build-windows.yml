@@ -78,7 +78,6 @@ if: "!hashFiles('C:/qt/6.9.3/msvc2022_64/lib/cmake/Qt6WebEngineQuick/Qt6WebEngin
 timeout-minutes: 330
 continue-on-error: true
 run: |
-# Find and patch the exact "Visual Studio 2019 or higher" check inside qtwebengine
 Get-ChildItem "${{ env.QT_SRC_DIR }}\qtwebengine" -Recurse -File | ForEach-Object {
 content = Get-Content .FullName -Raw -ErrorAction SilentlyContinue
 if (content -and content -match "Visual Studio 2019 or higher") {
