@@ -81,16 +81,6 @@ jobs:
         tar -xf qt-src.tar.xz -C "${{ env.QT_SRC_DIR }}" --strip-components=1
         if ($LASTEXITCODE -ne 0) { exit 1 }
         Remove-Item -Force qt-src.tar.xz
-
-        # Patch QtWebEngine's Visual Studio upper-bound check so VS 2026 (MSVC 19.50+) is accepted
-        Get-ChildItem "${{ env.QT_SRC_DIR }}\qtwebengine\cmake" -Filter "*.cmake" | ForEach-Object {
-            $content = Get-Content $_.FullName -Raw
-            $updated = $content -replace 'MSVC_VERSION LESS 1950', 'MSVC_VERSION LESS 2100'
-            if ($content -ne $updated) {
-                Write-Host "Patched MSVC_VERSION check in $($_.Name)"
-                Set-Content $_.FullName $updated -NoNewline
-            }
-        }
       shell: powershell
 
     - name: Build Qt ${{ env.QT_VERSION }} from source (no-avx2)
@@ -99,6 +89,26 @@ jobs:
       timeout-minutes: 330
       continue-on-error: true
       run: |
+        # Patch QtWebEngine's Visual Studio version check so VS 2026 (MSVC 19.50+) is accepted
+        Get-ChildItem "${{ env.QT_SRC_DIR }}\qtwebengine" -Recurse -Include "*.cmake","CMakeLists.txt" | ForEach-Object {
+            $content = Get-Content $_.FullName -Raw
+            if ($content -match "Build requires Visual Studio 2019 or higher") {
+                Write-Host "Found VS check in $($_.FullName)"
+                $updated = $content -replace 'MSVC_VERSION\s+LESS\s+1950', 'MSVC_VERSION LESS 2999' `
+                                    -replace 'MSVC_VERSION\s+GREATER_EQUAL\s+1950', 'MSVC_VERSION GREATER_EQUAL 2999' `
+                                    -replace 'MSVC_VERSION\s+GREATER\s+1949', 'MSVC_VERSION GREATER 2999' `
+                                    -replace 'CMAKE_CXX_COMPILER_VERSION\s+VERSION_LESS\s+"?19\.50"?', 'CMAKE_CXX_COMPILER_VERSION VERSION_LESS "29.99"' `
+                                    -replace 'CMAKE_CXX_COMPILER_VERSION\s+VERSION_GREATER_EQUAL\s+"?19\.50"?', 'CMAKE_CXX_COMPILER_VERSION VERSION_GREATER_EQUAL "29.99"'
+                if ($content -eq $updated) {
+                    Write-Host "WARNING: Exact regex did not match; printing surrounding lines:"
+                    Select-String -Path $_.FullName -Pattern "Build requires Visual Studio 2019 or higher" -Context 5,2
+                } else {
+                    Set-Content $_.FullName $updated -NoNewline
+                    Write-Host "Patched $($_.FullName)"
+                }
+            }
+        }
+
         $env:PATH = "C:\ProgramData\chocolatey\bin;C:\Program Files\nodejs;$env:PATH"
         $pyExe = (Get-Command python).Source -replace '\\', '/'
         New-Item -ItemType Directory -Force -Path "${{ env.QT_BUILD_DIR }}" | Out-Null
