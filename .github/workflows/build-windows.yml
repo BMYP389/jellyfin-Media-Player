@@ -37,10 +37,11 @@ jobs:
       with:
         python-version: '3.12'
 
-    - name: Set up MSVC x64 environment
+    - name: Set up MSVC x64 environment (VS 2022 toolset)
       uses: ilammy/msvc-dev-cmd@v1
       with:
         arch: x64
+        toolset: '14.3'
 
     - name: Restore cached Qt 6 build and install
       id: qt-cache
@@ -81,6 +82,12 @@ jobs:
         tar -xf qt-src.tar.xz -C "${{ env.QT_SRC_DIR }}" --strip-components=1
         if ($LASTEXITCODE -ne 0) { exit 1 }
         Remove-Item -Force qt-src.tar.xz
+
+        # Patch QtWebEngine VS version check in case runner defaults to VS 2026 (MSVC 19.50+)
+        $fnFile = "${{ env.QT_SRC_DIR }}\qtwebengine\cmake\Functions.cmake"
+        if (Test-Path $fnFile) {
+            (Get-Content $fnFile) -replace 'MSVC_VERSION LESS 1950', 'MSVC_VERSION LESS 2100' | Set-Content $fnFile
+        }
       shell: powershell
 
     - name: Build Qt ${{ env.QT_VERSION }} from source (no-avx2)
@@ -101,7 +108,7 @@ jobs:
           -no-avx -no-avx2 -no-avx512 `
           -nomake examples -nomake tests `
           -submodules qtbase,qtshadertools,qtdeclarative,qtwebchannel,qtpositioning,qtwebengine `
-          -- -DQT_FEATURE_webengine_proprietary_codecs=OFF -DPython3_EXECUTABLE="$pyExe"
+          -- -DQT_FEATURE_webengine_proprietary_codecs=OFF -DQT_FEATURE_webengine_printing_and_pdf=OFF -DQT_FEATURE_webengine_spellchecker=OFF -DQT_FEATURE_webengine_webrtc=OFF -DPython3_EXECUTABLE="$pyExe"
         if ($LASTEXITCODE -ne 0) { exit 1 }
         Get-Content config.summary
         if (-not (Select-String -Path config.summary -Pattern "Build QtWebEngine \.+ yes")) {
