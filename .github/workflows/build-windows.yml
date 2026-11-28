@@ -41,6 +41,7 @@ jobs:
         uses: ilammy/msvc-dev-cmd@v1
         with:
           arch: x64
+          toolset: '14.3'
 
       - name: Restore cached Qt 6 build and install
         id: qt-cache
@@ -89,14 +90,24 @@ jobs:
         timeout-minutes: 330
         continue-on-error: true
         run: |
-          # Patch QtWebEngine's Visual Studio toolset check so VS 2026 (14.5x) is accepted
+          # Patch QtWebEngine's Visual Studio version check so newer MSVC toolsets (e.g. VS 2026 / 14.5x) are accepted
+          $patched = $false
           Get-ChildItem "${{ env.QT_SRC_DIR }}\qtwebengine" -Recurse -Include "*.cmake","CMakeLists.txt" | ForEach-Object {
               $content = Get-Content $_.FullName -Raw
               if ($content -match "Build requires Visual Studio 2019 or higher") {
-                  $updated = $content -replace 'MSVC_TOOLSET_VERSION\s+GREATER_EQUAL\s+142', 'MSVC'
+                  $updated = $content -replace '(?s)(qt_webengine_configure_check\("visual-studio".*?CONDITION\s+)[^\r\n]+', '${1}TRUE'
+                  if ($updated -eq $content) {
+                      Write-Error "Found 'Build requires Visual Studio 2019 or higher' in $($_.FullName) but regex did not match!"
+                      exit 1
+                  }
                   Set-Content $_.FullName $updated -NoNewline
-                  Write-Host "Patched MSVC_TOOLSET_VERSION check in $($_.FullName)"
+                  Write-Host "Patched visual-studio check in $($_.FullName)"
+                  $patched = $true
               }
+          }
+          if (-not $patched) {
+              Write-Error "Could not find QtWebEngine visual-studio check to patch!"
+              exit 1
           }
 
           $env:PATH = "C:\ProgramData\chocolatey\bin;C:\Program Files\nodejs;$env:PATH"
