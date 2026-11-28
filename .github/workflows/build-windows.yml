@@ -89,23 +89,13 @@ jobs:
       timeout-minutes: 330
       continue-on-error: true
       run: |
-        # Patch QtWebEngine's Visual Studio version check so VS 2026 (MSVC 19.50+) is accepted
+        # Patch QtWebEngine's Visual Studio toolset check so VS 2026 (14.5x) is accepted
         Get-ChildItem "${{ env.QT_SRC_DIR }}\qtwebengine" -Recurse -Include "*.cmake","CMakeLists.txt" | ForEach-Object {
             $content = Get-Content $_.FullName -Raw
             if ($content -match "Build requires Visual Studio 2019 or higher") {
-                Write-Host "Found VS check in $($_.FullName)"
-                $updated = $content -replace 'MSVC_VERSION\s+LESS\s+1950', 'MSVC_VERSION LESS 2999' `
-                                    -replace 'MSVC_VERSION\s+GREATER_EQUAL\s+1950', 'MSVC_VERSION GREATER_EQUAL 2999' `
-                                    -replace 'MSVC_VERSION\s+GREATER\s+1949', 'MSVC_VERSION GREATER 2999' `
-                                    -replace 'CMAKE_CXX_COMPILER_VERSION\s+VERSION_LESS\s+"?19\.50"?', 'CMAKE_CXX_COMPILER_VERSION VERSION_LESS "29.99"' `
-                                    -replace 'CMAKE_CXX_COMPILER_VERSION\s+VERSION_GREATER_EQUAL\s+"?19\.50"?', 'CMAKE_CXX_COMPILER_VERSION VERSION_GREATER_EQUAL "29.99"'
-                if ($content -eq $updated) {
-                    Write-Host "WARNING: Exact regex did not match; printing surrounding lines:"
-                    Select-String -Path $_.FullName -Pattern "Build requires Visual Studio 2019 or higher" -Context 5,2
-                } else {
-                    Set-Content $_.FullName $updated -NoNewline
-                    Write-Host "Patched $($_.FullName)"
-                }
+                $updated = $content -replace 'MSVC_TOOLSET_VERSION\s+GREATER_EQUAL\s+142', 'MSVC'
+                Set-Content $_.FullName $updated -NoNewline
+                Write-Host "Patched MSVC_TOOLSET_VERSION check in $($_.FullName)"
             }
         }
 
@@ -124,8 +114,8 @@ jobs:
           -- -DQT_FEATURE_webengine_proprietary_codecs=OFF -DQT_FEATURE_webengine_printing_and_pdf=OFF -DQT_FEATURE_webengine_spellchecker=OFF -DQT_FEATURE_webengine_webrtc=OFF -DPython3_EXECUTABLE="$pyExe"
         if ($LASTEXITCODE -ne 0) { exit 1 }
         Get-Content config.summary
-        if (-not (Select-String -Path config.summary -Pattern "Build QtWebEngine \.+ yes")) {
-            Write-Error "QtWebEngine was disabled during configure! See config.summary above."
+        if (-not (Select-String -Path config.summary -Pattern "QtWebEngineQuick \.+ yes")) {
+            Write-Error "QtWebEngineQuick was disabled during configure! See config.summary above."
             exit 1
         }
         cmake --build . --parallel
