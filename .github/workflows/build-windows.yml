@@ -129,7 +129,7 @@ jobs:
           }
 
           # Patch dav1d's compat/msvc/stdatomic.h for MSVC 14.52+ (VS 2026) C7780/C1017 error
-          Get-ChildItem "${{ env.QT_SRC_DIR }}\qtwebengine" -Recurse -Filter "stdatomic.h" | ForEach-Object {
+          Get-ChildItem "${{ env.QT_SRC_DIR }}\qtwebengine" -Recurse -Filter "stdatomic.h" | Where-Object { $_.FullName -like '*dav1d*' } | ForEach-Object {
               $content = Get-Content $_.FullName -Raw
               if ($content -match '__has_include_next' -and $content -notmatch '#define __has_include_next') {
                   $updated = $content -replace '(#if\s+defined\(__clang__\)\s*&&\s*__has_include_next\(<stdatomic\.h>\))', "#ifndef __has_include_next`r`n#define __has_include_next(x) 0`r`n#endif`r`n`$1"
