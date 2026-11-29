@@ -5,7 +5,7 @@ env:
   QT_VERSION: "6.9.3"
   QT_INSTALL_DIR: "C:/qt/6.9.3/msvc2022_64"
   QT_BUILD_DIR: "C:/qt-build"
-  QT_SRC_DIR: "C:/qt-src"
+  QT_SRC_DIR: "D:/qt-src"
 
 on:
   workflow_call:
@@ -31,6 +31,25 @@ jobs:
       - uses: actions/checkout@v4
         with:
           submodules: recursive
+
+      - name: Free disk space on C
+        run: |
+          $paths = @(
+            "C:\Android",
+            "C:\Program Files (x86)\Android",
+            "C:\msys64",
+            "C:\Strawberry",
+            "C:\vcpkg",
+            "C:\Program Files\PostgreSQL",
+            "C:\Program Files\MySQL"
+          )
+          foreach ($p in $paths) {
+            if (Test-Path $p) {
+              Remove-Item -Recurse -Force $p -ErrorAction SilentlyContinue
+            }
+          }
+          Get-PSDrive C, D | Select-Object Name, @{N='FreeGB';E={[math]::Round($_.Free/1GB,2)}}
+        shell: powershell
 
       - name: Set up Python 3.12
         uses: actions/setup-python@v5
