@@ -109,6 +109,20 @@ jobs:
               exit 1
           }
 
+          # Patch dav1d's compat/msvc/stdatomic.h for MSVC 14.52+ (VS 2026) C7780/C1017 error
+          Get-ChildItem "${{ env.QT_SRC_DIR }}\qtwebengine" -Recurse -Filter "stdatomic.h" | ForEach-Object {
+              $content = Get-Content $_.FullName -Raw
+              if ($content -match '__has_include_next' -and $content -notmatch '#define __has_include_next') {
+                  $updated = $content -replace '(#if\s+defined\(__clang__\)\s*&&\s*__has_include_next\(<stdatomic\.h>\))', "#ifndef __has_include_next`r`n#define __has_include_next(x) 0`r`n#endif`r`n`$1"
+                  if ($updated -eq $content) {
+                      Write-Error "Found __has_include_next in $($_.FullName) but regex did not match!"
+                      exit 1
+                  }
+                  Set-Content $_.FullName $updated -NoNewline
+                  Write-Host "Patched __has_include_next in $($_.FullName)"
+              }
+          }
+
           $env:PATH = "C:\ProgramData\chocolatey\bin;C:\Program Files\nodejs;$env:PATH"
           $pyExe = (Get-Command python).Source -replace '\\', '/'
           New-Item -ItemType Directory -Force -Path "${{ env.QT_BUILD_DIR }}" | Out-Null
