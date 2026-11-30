@@ -5,7 +5,7 @@ env:
   QT_VERSION: "6.9.3"
   QT_INSTALL_DIR: "C:/qt/6.9.3/msvc2022_64"
   QT_BUILD_DIR: "C:/qt-build"
-  QT_SRC_DIR: "D:/qt-src"
+  QT_SRC_DIR: "C:/qt-src"
 
 on:
   workflow_call:
@@ -140,10 +140,6 @@ jobs:
                   Set-Content $_.FullName $updated -NoNewline
                   Write-Host "Patched __has_include_next in $($_.FullName)"
               }
-          }
-
-          if (-not (Test-Path "C:\qt-src")) {
-              cmd /c mklink /J "C:\qt-src" "${{ env.QT_SRC_DIR }}"
           }
 
           $env:PATH = "C:\ProgramData\chocolatey\bin;C:\Program Files\nodejs;$env:PATH"
