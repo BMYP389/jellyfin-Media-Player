@@ -142,6 +142,10 @@ jobs:
               }
           }
 
+          if (-not (Test-Path "C:\qt-src")) {
+              cmd /c mklink /J "C:\qt-src" "${{ env.QT_SRC_DIR }}"
+          }
+
           $env:PATH = "C:\ProgramData\chocolatey\bin;C:\Program Files\nodejs;$env:PATH"
           $pyExe = (Get-Command python).Source -replace '\\', '/'
           New-Item -ItemType Directory -Force -Path "${{ env.QT_BUILD_DIR }}" | Out-Null
